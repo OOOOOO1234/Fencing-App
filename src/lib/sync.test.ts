@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { importableBouts, mergeBouts } from './sync'
 import type { Bout } from '../types'
 
@@ -41,5 +41,46 @@ describe('importableBouts', () => {
     const localOnly = [bout('signed-out'), bout('mine'), bout('someone-else')]
     const owners = { mine: 'b@example.com', 'someone-else': 'a@example.com' }
     expect(importableBouts(localOnly, owners, 'b@example.com').map((b) => b.id)).toEqual(['signed-out', 'mine'])
+  })
+})
+
+describe('saveBout ownership', () => {
+  it("keeps a bout owned by the signed-in account when the upload fails", async () => {
+    const store = new Map<string, string>()
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+    })
+    vi.stubGlobal('window', { location: { origin: 'http://localhost' } })
+    vi.stubEnv('VITE_NEON_AUTH_URL', 'https://auth.example.test')
+    vi.stubEnv('VITE_NEON_DATA_API_URL', 'https://data.example.test')
+    const saved: Bout[] = []
+    vi.doMock('./storage', () => ({
+      listBouts: async () => saved,
+      putBouts: async () => {},
+      saveBout: async (b: Bout) => {
+        saved.push({ ...b, updatedAt: '2026-10-02T00:00:00.000Z' })
+        return saved[saved.length - 1]
+      },
+    }))
+    vi.doMock('@neon/neon-js/supabase', () => ({
+      createClient: () => ({
+        auth: { getSession: async () => ({ data: { session: { user: { email: 'A@Example.com' } } } }) },
+        from: () => ({ upsert: async () => ({ error: { message: 'offline' } }) }),
+      }),
+    }))
+    vi.resetModules()
+    const sync = await import('./sync')
+    const errors: string[] = []
+    sync.onSyncError((m) => errors.push(m))
+    await sync.saveBout(bout('a-bout'))
+    expect(errors).toHaveLength(1)
+    const owners = JSON.parse(store.get('touchstat:bout-owners:v1') ?? '{}') as Record<string, string>
+    expect(owners['a-bout']).toBe('a@example.com')
+    expect(sync.importableBouts([bout('a-bout')], owners, 'b@example.com')).toEqual([])
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+    vi.doUnmock('./storage')
+    vi.doUnmock('@neon/neon-js/supabase')
   })
 })

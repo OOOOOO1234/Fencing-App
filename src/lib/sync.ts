@@ -44,7 +44,7 @@ function authMessage(error: { code?: string; message: string }): string {
 export async function currentEmail(): Promise<string | null> {
   if (!accountsEnabled) return null
   const { data } = await (await cloud()).auth.getSession()
-  return data.session?.user.email ?? null
+  return data.session?.user.email?.trim().toLowerCase() ?? null
 }
 
 export async function signUp(email: string, password: string): Promise<void> {
@@ -58,7 +58,8 @@ export async function logIn(email: string, password: string): Promise<void> {
 }
 
 export async function logOut(): Promise<void> {
-  await (await cloud()).auth.signOut()
+  const { error } = await (await cloud()).auth.signOut()
+  if (error) throw new Error(error.message)
 }
 
 const OWNERS_KEY = 'touchstat:bout-owners:v1'
@@ -121,7 +122,7 @@ export async function syncAccount(): Promise<Bout[]> {
   // Videos aren't stored, so a bout pulled onto a device that never had it has no video.
   await putBouts(toLocal.map((bout) => (localIds.has(bout.id) ? bout : { ...bout, hasVideo: false })))
   await uploadBouts(toRemote)
-  const email = (await currentEmail())?.toLowerCase() ?? ''
+  const email = (await currentEmail()) ?? ''
   const owners = readOwners()
   for (const bout of [...remote, ...toRemote]) owners[bout.id] = email
   writeOwners(owners)
@@ -135,7 +136,7 @@ export function importableBouts(localOnly: Bout[], owners: Record<string, string
 
 export function markBoutsOwned(bouts: Bout[], email: string) {
   const owners = readOwners()
-  for (const bout of bouts) owners[bout.id] = email.toLowerCase()
+  for (const bout of bouts) owners[bout.id] = email
   writeOwners(owners)
 }
 
@@ -145,8 +146,8 @@ export async function saveBout(bout: Bout): Promise<void> {
   try {
     const email = await currentEmail()
     if (email) {
+      markBoutsOwned([saved], email)
       await uploadBouts([saved])
-      writeOwners({ ...readOwners(), [saved.id]: email.toLowerCase() })
     }
   } catch (err) {
     reportSyncError(err instanceof Error ? err.message : "Couldn't save to your account.")
