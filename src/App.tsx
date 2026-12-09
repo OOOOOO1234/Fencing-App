@@ -5,6 +5,7 @@ import { OpponentNameField } from './components/OpponentNameField'
 import { PhraseRow } from './components/PhraseEdit'
 import { AccountPage } from './AccountPage'
 import { OpponentsPage } from './OpponentsPage'
+import { HistoryPage } from './HistoryPage'
 import { ProgressPage } from './ProgressPage'
 import { loadFewShotExamples, rememberCorrection } from './lib/analysis/corrections'
 import { draftsToPhrases } from './lib/analysis/types'
@@ -27,12 +28,13 @@ import {
   onSyncError,
   saveBout,
   syncAccount,
+  markBoutsOwned,
   uploadBouts,
 } from './lib/sync'
 import type { Bout, FencerSide, Outcome, Phrase } from './types'
 import { OUTCOME_LABELS, OUTCOMES } from './types'
 
-type Page = 'analyze' | 'progress' | 'opponents' | 'account'
+type Page = 'analyze' | 'history' | 'progress' | 'opponents' | 'account'
 
 const DEMO_VIDEO_PATH = '/demo/sabre-sample.webm'
 const DEMO_VIDEO_NAME = 'Demo sabre bout (Commons sample)'
@@ -86,6 +88,7 @@ export default function App() {
   async function importBouts() {
     try {
       await uploadBouts(importable)
+      if (email) markBoutsOwned(importable, email)
       setImportable([])
       setAccountNote(`Saved ${importable.length} bout${importable.length === 1 ? '' : 's'} to your account.`)
     } catch (err) {
@@ -99,7 +102,12 @@ export default function App() {
   }
 
   async function signOut() {
-    await logOut()
+    try {
+      await logOut()
+    } catch {
+      setAccountNote("Couldn't log out. Check your connection and try again.")
+      return
+    }
     setEmail(null)
     setImportable([])
     setAccountNote(null)
@@ -412,6 +420,13 @@ export default function App() {
             </button>
             <button
               type="button"
+              className={page === 'history' ? 'nav-on' : undefined}
+              onClick={() => setPage('history')}
+            >
+              History
+            </button>
+            <button
+              type="button"
               className={page === 'progress' ? 'nav-on' : undefined}
               onClick={() => setPage('progress')}
             >
@@ -435,7 +450,9 @@ export default function App() {
         ) : page === 'opponents' ? (
           <p className="lede">Named-opponent history, W/L, and action patterns.</p>
         ) : page === 'progress' ? (
-          <p className="lede">Touch win rate and action trends across saved bouts.</p>
+          <p className="lede">Touch win rate across saved bouts.</p>
+        ) : page === 'history' ? (
+          <p className="lede">Usage and success trends across saved bouts.</p>
         ) : null}
       </header>
 
@@ -459,7 +476,9 @@ export default function App() {
         </p>
       ) : null}
 
-      {page === 'progress' ? (
+      {page === 'history' ? (
+        <HistoryPage onAnalyze={() => setPage('analyze')} />
+      ) : page === 'progress' ? (
         <ProgressPage bouts={savedBouts} onAnalyze={() => setPage('analyze')} />
       ) : page === 'account' ? (
         <AccountPage

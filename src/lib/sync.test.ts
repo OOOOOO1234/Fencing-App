@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { mergeBouts } from './sync'
+import { importableBouts, mergeBouts } from './sync'
 import type { Bout } from '../types'
 
 function bout(id: string, updatedAt?: string): Bout {
@@ -33,5 +33,13 @@ describe('mergeBouts', () => {
 
   it('offers nothing to import when every local bout is in the account', () => {
     expect(mergeBouts([bout('a')], [bout('a')]).localOnly).toHaveLength(0)
+  })
+})
+
+describe('importableBouts', () => {
+  it("leaves out bouts that belong to another account on a shared device", () => {
+    const localOnly = [bout('signed-out'), bout('mine'), bout('someone-else')]
+    const owners = { mine: 'b@example.com', 'someone-else': 'a@example.com' }
+    expect(importableBouts(localOnly, owners, 'b@example.com').map((b) => b.id)).toEqual(['signed-out', 'mine'])
   })
 })

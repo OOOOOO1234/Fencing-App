@@ -9,16 +9,35 @@ export function AccountPage({ onSignedIn }: AccountPageProps) {
   const [mode, setMode] = useState<'login' | 'signup'>('login')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [confirm, setConfirm] = useState('')
   const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const signingUp = mode === 'signup'
+
+  function switchMode(next: 'login' | 'signup') {
+    setMode(next)
+    setError(null)
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault()
-    setBusy(true)
     setError(null)
+    const normalized = email.trim().toLowerCase()
+    if (!normalized.includes('@')) {
+      setError('Enter a valid email address.')
+      return
+    }
+    if (password.length < 8) {
+      setError('Password must be at least 8 characters.')
+      return
+    }
+    if (signingUp && password !== confirm) {
+      setError('Passwords do not match.')
+      return
+    }
+    setBusy(true)
     try {
-      await (signingUp ? signUp : logIn)(email.trim(), password)
+      await (signingUp ? signUp : logIn)(normalized, password)
       onSignedIn()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong. Try again.')
@@ -28,58 +47,91 @@ export function AccountPage({ onSignedIn }: AccountPageProps) {
   }
 
   return (
-    <section className="history" aria-labelledby="account-title">
-      <div className="history-head">
-        <h2 id="account-title">{signingUp ? 'Create account' : 'Log in'}</h2>
-        <p>
-          Optional. Your bouts and stats sync to every device you log in on. Videos stay on this
-          device and are never uploaded.
-        </p>
+    <section className="auth-panel" aria-labelledby="auth-title">
+      <div className="auth-tabs" role="tablist" aria-label="Account">
+        {(['login', 'signup'] as const).map((tab) => (
+          <button
+            key={tab}
+            type="button"
+            role="tab"
+            aria-selected={mode === tab}
+            className={mode === tab ? 'auth-tab auth-tab-on' : 'auth-tab'}
+            onClick={() => switchMode(tab)}
+          >
+            {tab === 'login' ? 'Log in' : 'Create account'}
+          </button>
+        ))}
       </div>
 
-      <form className="account-form" onSubmit={(e) => void submit(e)}>
-        <label>
+      <h2 id="auth-title" className="auth-title">
+        {signingUp ? 'Create your account' : 'Welcome back'}
+      </h2>
+      <p className="auth-lede">
+        {signingUp
+          ? 'Use your email to save your bouts and stats across devices. Videos stay on this device and are never uploaded.'
+          : 'Log in with your email to open your account bouts on this device.'}
+      </p>
+
+      <form className="auth-form" onSubmit={(e) => void submit(e)}>
+        <label className="auth-field">
           <span>Email</span>
           <input
             type="email"
-            required
+            name="email"
             autoComplete="email"
+            required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
+            placeholder="you@club.com"
           />
         </label>
-        <label>
+
+        <label className="auth-field">
           <span>Password</span>
           <input
             type="password"
+            name="password"
+            autoComplete={signingUp ? 'new-password' : 'current-password'}
             required
             minLength={8}
-            autoComplete={signingUp ? 'new-password' : 'current-password'}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
+            placeholder="At least 8 characters"
           />
         </label>
+
+        {signingUp ? (
+          <label className="auth-field">
+            <span>Confirm password</span>
+            <input
+              type="password"
+              name="confirm"
+              autoComplete="new-password"
+              required
+              minLength={8}
+              value={confirm}
+              onChange={(e) => setConfirm(e.target.value)}
+            />
+          </label>
+        ) : null}
+
         {error ? (
-          <p className="status-line" role="alert">
+          <p className="auth-error" role="alert">
             {error}
           </p>
         ) : null}
-        <div className="analyze-row">
-          <button type="submit" className="analyze" disabled={busy}>
-            {busy ? 'Working…' : signingUp ? 'Sign up' : 'Log in'}
-          </button>
-          <button
-            type="button"
-            className="text-btn"
-            onClick={() => {
-              setMode(signingUp ? 'login' : 'signup')
-              setError(null)
-            }}
-          >
-            {signingUp ? 'Have an account? Log in' : 'New here? Create an account'}
-          </button>
-        </div>
+
+        <button type="submit" className="auth-submit" disabled={busy}>
+          {busy ? 'Working…' : signingUp ? 'Create account' : 'Log in'}
+        </button>
       </form>
+
+      <p className="auth-switch">
+        {signingUp ? 'Already have an account? ' : 'New here? '}
+        <button type="button" className="text-btn" onClick={() => switchMode(signingUp ? 'login' : 'signup')}>
+          {signingUp ? 'Log in' : 'Create an account'}
+        </button>
+      </p>
     </section>
   )
 }

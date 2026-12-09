@@ -13,35 +13,10 @@ create table if not exists public.bouts (
   primary key (user_id, id)
 );
 
-create table if not exists public.playlists (
-  user_id text not null default auth.user_id(),
-  id text not null,
-  name text not null,
-  bout_ids jsonb not null default '[]',
-  created_at timestamptz not null default now(),
-  primary key (user_id, id)
-);
-
-create table if not exists public.invites (
-  user_id text not null default auth.user_id(),
-  id text not null,
-  bout_id text not null,
-  token text not null,
-  role text not null default 'coach',
-  label text,
-  created_at timestamptz not null default now(),
-  primary key (user_id, id)
-);
-
 alter table public.bouts enable row level security;
-alter table public.playlists enable row level security;
-alter table public.invites enable row level security;
 
+drop policy if exists bouts_owner on public.bouts;
 create policy bouts_owner on public.bouts for all to authenticated
   using (user_id = (select auth.user_id())) with check (user_id = (select auth.user_id()));
-create policy playlists_owner on public.playlists for all to authenticated
-  using (user_id = (select auth.user_id())) with check (user_id = (select auth.user_id()));
-create policy invites_owner on public.invites for all to authenticated
-  using (user_id = (select auth.user_id())) with check (user_id = (select auth.user_id()));
 
-grant select, insert, update, delete on public.bouts, public.playlists, public.invites to authenticated;
+grant select, insert, update, delete on public.bouts to authenticated;

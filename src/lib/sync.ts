@@ -61,6 +61,21 @@ export async function logOut(): Promise<void> {
   await (await cloud()).auth.signOut()
 }
 
+const OWNERS_KEY = 'touchstat:bout-owners:v1'
+
+/** Which account each bout on this device was saved to or pulled from. Local only, never synced. */
+function readOwners(): Record<string, string> {
+  try {
+    return JSON.parse(localStorage.getItem(OWNERS_KEY) ?? '{}') as Record<string, string>
+  } catch {
+    return {}
+  }
+}
+
+function writeOwners(owners: Record<string, string>) {
+  localStorage.setItem(OWNERS_KEY, JSON.stringify(owners))
+}
+
 const stamp = (bout: Bout) => bout.updatedAt ?? bout.createdAt
 
 /** Matches bouts by id; the newer updatedAt wins on either side. */
@@ -100,17 +115,39 @@ export async function syncAccount(): Promise<Bout[]> {
   const { data, error } = await (await cloud()).from('bouts').select('payload')
   if (error) throw new Error(`Couldn't load your account bouts. ${error.message}`)
   const remote = data.map((row: { payload: Bout }) => row.payload)
-  const { toLocal, toRemote, localOnly } = mergeBouts(await listBouts(), remote)
-  await putBouts(toLocal)
+  const local = await listBouts()
+  const localIds = new Set(local.map((b) => b.id))
+  const { toLocal, toRemote, localOnly } = mergeBouts(local, remote)
+  // Videos aren't stored, so a bout pulled onto a device that never had it has no video.
+  await putBouts(toLocal.map((bout) => (localIds.has(bout.id) ? bout : { ...bout, hasVideo: false })))
   await uploadBouts(toRemote)
-  return localOnly
+  const email = (await currentEmail())?.toLowerCase() ?? ''
+  const owners = readOwners()
+  for (const bout of [...remote, ...toRemote]) owners[bout.id] = email
+  writeOwners(owners)
+  return importableBouts(localOnly, owners, email)
+}
+
+/** Device-only bouts the import prompt may offer: unowned ones, or ones this account already owns. */
+export function importableBouts(localOnly: Bout[], owners: Record<string, string>, email: string): Bout[] {
+  return localOnly.filter((bout) => !owners[bout.id] || owners[bout.id] === email)
+}
+
+export function markBoutsOwned(bouts: Bout[], email: string) {
+  const owners = readOwners()
+  for (const bout of bouts) owners[bout.id] = email.toLowerCase()
+  writeOwners(owners)
 }
 
 /** Saves on this device, then to the account when signed in. */
 export async function saveBout(bout: Bout): Promise<void> {
   const saved = await saveLocalBout(bout)
   try {
-    if (await currentEmail()) await uploadBouts([saved])
+    const email = await currentEmail()
+    if (email) {
+      await uploadBouts([saved])
+      writeOwners({ ...readOwners(), [saved.id]: email.toLowerCase() })
+    }
   } catch (err) {
     reportSyncError(err instanceof Error ? err.message : "Couldn't save to your account.")
   }
