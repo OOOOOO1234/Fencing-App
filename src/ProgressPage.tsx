@@ -1,57 +1,54 @@
-import { useEffect, useState } from 'react'
 import { SparkLine } from './components/Charts'
 import { formatPct } from './lib/stats'
-import { listBouts } from './lib/storage'
-import { buildActionTrends, sortBoutsForTrends, type ActionTrend } from './lib/trends'
+import { buildActionTrends, buildTouchTrend, type ActionTrend } from './lib/trends'
 import type { Bout } from './types'
 
-interface HistoryPageProps {
+interface ProgressPageProps {
+  bouts: Bout[]
   onAnalyze: () => void
 }
 
-export function HistoryPage({ onAnalyze }: HistoryPageProps) {
-  const [bouts, setBouts] = useState<Bout[]>([])
-  const [loading, setLoading] = useState(true)
-
-  useEffect(() => {
-    void (async () => {
-      try {
-        setBouts(await listBouts())
-      } finally {
-        setLoading(false)
-      }
-    })()
-  }, [])
-
-  const withPhrases = bouts.filter((b) => b.phrases.length > 0)
-  const trends = buildActionTrends(withPhrases)
-  const ordered = sortBoutsForTrends(withPhrases)
+export function ProgressPage({ bouts, onAnalyze }: ProgressPageProps) {
+  const touchTrend = buildTouchTrend(bouts)
+  const trends = buildActionTrends(bouts)
 
   return (
-    <section className="history" aria-labelledby="history-title">
+    <section className="history" aria-labelledby="progress-title">
       <div className="history-head">
-        <h2 id="history-title">History</h2>
-        <p>Usage and success over time. X-axis uses filmed date when set.</p>
+        <h2 id="progress-title">Progress</h2>
+        <p>Touch win rate and action success over time. X-axis uses filmed date when set.</p>
       </div>
 
-      {loading ? <p className="muted">Loading…</p> : null}
-
-      {!loading && ordered.length === 0 ? (
+      {touchTrend.length < 2 ? (
         <div className="history-empty">
-          <p>No saved bouts with phrases yet.</p>
+          <p>Save at least 2 bouts with touches to see your progress.</p>
           <button type="button" className="text-btn" onClick={onAnalyze}>
             Analyze a video
           </button>
         </div>
-      ) : null}
-
-      {ordered.length > 0 ? (
+      ) : (
         <div className="trend-list">
+          <article className="trend-block">
+            <header className="trend-block-head">
+              <h3>Touch win rate</h3>
+              <p className="muted">
+                Touches won out of touches scored · {touchTrend.length} bouts
+              </p>
+            </header>
+            <SparkLine
+              title="Touches won"
+              points={touchTrend.map((p) => ({
+                label: p.label,
+                value: p.winRate,
+                hint: `${p.pointsFor}–${p.pointsAgainst}`,
+              }))}
+            />
+          </article>
           {trends.map((trend) => (
             <ActionTrendBlock key={trend.action} trend={trend} />
           ))}
         </div>
-      ) : null}
+      )}
     </section>
   )
 }

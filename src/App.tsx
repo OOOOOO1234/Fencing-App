@@ -3,8 +3,9 @@ import { BarChart } from './components/Charts'
 import { OpponentStudy } from './components/OpponentStudy'
 import { OpponentNameField } from './components/OpponentNameField'
 import { PhraseRow } from './components/PhraseEdit'
-import { HistoryPage } from './HistoryPage'
+import { AccountPage } from './AccountPage'
 import { OpponentsPage } from './OpponentsPage'
+import { ProgressPage } from './ProgressPage'
 import { loadFewShotExamples, rememberCorrection } from './lib/analysis/corrections'
 import { draftsToPhrases } from './lib/analysis/types'
 import { getAnalysisProvider } from './lib/analysis/provider'
@@ -18,14 +19,24 @@ import {
 } from './lib/opponentSequences'
 import { defaultBoutTitle, listKnownOpponents, resolveOpponentName } from './lib/opponents'
 import { computeStats, formatPct, formatTime, parseClock } from './lib/stats'
-import { createDemoBout, listBouts, newId, saveBout } from './lib/storage'
+import { createDemoBout, listBouts, newId } from './lib/storage'
+import {
+  accountsEnabled,
+  currentEmail,
+  logOut,
+  onSyncError,
+  saveBout,
+  syncAccount,
+  uploadBouts,
+} from './lib/sync'
 import type { Bout, FencerSide, Outcome, Phrase } from './types'
 import { OUTCOME_LABELS, OUTCOMES } from './types'
 
-type Page = 'analyze' | 'history' | 'opponents'
+type Page = 'analyze' | 'progress' | 'opponents' | 'account'
 
 const DEMO_VIDEO_PATH = '/demo/sabre-sample.webm'
 const DEMO_VIDEO_NAME = 'Demo sabre bout (Commons sample)'
+const skipImportKey = (email: string) => `touchstat:skip-import:${email}`
 
 export default function App() {
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -49,6 +60,9 @@ export default function App() {
   const [demoMode, setDemoMode] = useState(false)
   const [studyKey, setStudyKey] = useState<string | null>(null)
   const [studyOccurrence, setStudyOccurrence] = useState(0)
+  const [email, setEmail] = useState<string | null>(null)
+  const [importable, setImportable] = useState<Bout[]>([])
+  const [accountNote, setAccountNote] = useState<string | null>(null)
 
   const knownOpponents = useMemo(() => listKnownOpponents(savedBouts), [savedBouts])
 
@@ -56,8 +70,46 @@ export default function App() {
     setSavedBouts(await listBouts())
   }
 
+  async function syncSignedIn() {
+    const signedIn = await currentEmail()
+    setEmail(signedIn)
+    if (!signedIn) return
+    try {
+      const localOnly = await syncAccount()
+      await refreshBouts()
+      setImportable(localStorage.getItem(skipImportKey(signedIn)) ? [] : localOnly)
+    } catch (err) {
+      setAccountNote(err instanceof Error ? err.message : "Couldn't sync your account.")
+    }
+  }
+
+  async function importBouts() {
+    try {
+      await uploadBouts(importable)
+      setImportable([])
+      setAccountNote(`Saved ${importable.length} bout${importable.length === 1 ? '' : 's'} to your account.`)
+    } catch (err) {
+      setAccountNote(err instanceof Error ? err.message : "Couldn't save bouts to your account.")
+    }
+  }
+
+  function skipImport() {
+    if (email) localStorage.setItem(skipImportKey(email), '1')
+    setImportable([])
+  }
+
+  async function signOut() {
+    await logOut()
+    setEmail(null)
+    setImportable([])
+    setAccountNote(null)
+  }
+
   useEffect(() => {
     void refreshBouts()
+    if (!accountsEnabled) return
+    onSyncError(setAccountNote)
+    void syncSignedIn()
   }, [])
 
   useEffect(() => {
@@ -332,6 +384,22 @@ export default function App() {
       <div className="atmosphere" aria-hidden />
 
       <header className="masthead">
+        {accountsEnabled ? (
+          <div className="account-bar">
+            {email ? (
+              <>
+                <strong>{email}</strong>
+                <button type="button" className="text-btn" onClick={() => void signOut()}>
+                  Log out
+                </button>
+              </>
+            ) : (
+              <button type="button" className="text-btn" onClick={() => setPage('account')}>
+                Log in
+              </button>
+            )}
+          </div>
+        ) : null}
         <div className="masthead-row">
           <h1 className="brand">TouchStat</h1>
           <nav className="nav" aria-label="Pages">
@@ -344,10 +412,10 @@ export default function App() {
             </button>
             <button
               type="button"
-              className={page === 'history' ? 'nav-on' : undefined}
-              onClick={() => setPage('history')}
+              className={page === 'progress' ? 'nav-on' : undefined}
+              onClick={() => setPage('progress')}
             >
-              History
+              Progress
             </button>
             <button
               type="button"
@@ -366,13 +434,40 @@ export default function App() {
           </p>
         ) : page === 'opponents' ? (
           <p className="lede">Named-opponent history, W/L, and action patterns.</p>
-        ) : (
-          <p className="lede">Usage and success trends across saved bouts.</p>
-        )}
+        ) : page === 'progress' ? (
+          <p className="lede">Touch win rate and action trends across saved bouts.</p>
+        ) : null}
       </header>
 
-      {page === 'history' ? (
-        <HistoryPage onAnalyze={() => setPage('analyze')} />
+      {importable.length > 0 ? (
+        <div className="status-line import-prompt" role="dialog" aria-label="Save bouts to account">
+          <p>
+            Save {importable.length} bout{importable.length === 1 ? '' : 's'} from this device to your
+            account?
+          </p>
+          <button type="button" className="analyze" onClick={() => void importBouts()}>
+            Yes
+          </button>
+          <button type="button" className="text-btn" onClick={skipImport}>
+            Not now
+          </button>
+        </div>
+      ) : null}
+      {accountNote ? (
+        <p className="status-line import-prompt" role="status">
+          {accountNote}
+        </p>
+      ) : null}
+
+      {page === 'progress' ? (
+        <ProgressPage bouts={savedBouts} onAnalyze={() => setPage('analyze')} />
+      ) : page === 'account' ? (
+        <AccountPage
+          onSignedIn={() => {
+            setPage('analyze')
+            void syncSignedIn()
+          }}
+        />
       ) : page === 'opponents' ? (
         <OpponentsPage
           bouts={savedBouts}

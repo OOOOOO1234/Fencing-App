@@ -1079,3 +1079,67 @@ button {
     transform: none;
   }
 }
+
+/* —— Account —— */
+.account-bar {
+  display: flex;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+  font-size: 0.88rem;
+}
+
+.account-bar strong {
+  overflow-wrap: anywhere;
+}
+
+.account-bar button {
+  white-space: nowrap;
+}
+
+.account-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  max-width: 24rem;
+  border-top: 3px solid var(--ink);
+  padding-top: 1rem;
+}
+
+.account-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  font-size: 0.78rem;
+}
+
+.account-form input {
+  border: none;
+  border-bottom: 2px solid var(--line);
+  background: transparent;
+  padding: 0.5rem 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.account-form input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.import-prompt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+  margin-bottom: 1.5rem;
+  padding-right: 0.7rem;
+}
+
+.import-prompt p {
+  margin: 0;
+}

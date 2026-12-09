@@ -28,11 +28,22 @@ If `JEV_API_URL` is unset or SystemOne is unreachable → **full GPT** (same as 
 
 **Endpoint wired:** `POST {JEV_API_URL}/v1/systemone` (Jev / Laya / layahost SystemOne protocol). Questions: `escalate_to_gpt` (noul), optional `needs_review` (noul), and for J2 `your_action_*` / `opp_action_*` (choice over 17 actions).
 
-## Client (optional)
+## Client (optional) — accounts
 
 | Variable | Purpose |
 | --- | --- |
-| `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` | Unused by the single-page Moneyball UI |
+| `VITE_NEON_AUTH_URL` | Neon Auth base URL for the branch (`https://ep-….neonauth.…/neondb/auth`). The build writes `dist/_redirects` so `/api/auth/*` on this site proxies to it (first-party session cookie). `npm run dev` proxies the same path. |
+| `VITE_NEON_DATA_API_URL` | Neon Data API URL for the same branch (`https://ep-….apirest.…/neondb/rest/v1`). Its host must also be in `connect-src` in `netlify.toml`. |
+
+Both are public URLs, not secrets. Leave them unset and the app stays local-only with no account UI.
+
+Database: apply `db/schema.sql` to the branch after enabling Neon Auth and the Data API on it. Add the site's origins (and any draft-deploy host) to the branch's Neon Auth trusted domains.
+
+RLS check against a branch (creates two throwaway users there):
+
+```bash
+NEON_RLS_AUTH_URL=… NEON_RLS_DATA_API_URL=… npx vitest run db/rls.test.ts
+```
 
 ## How analysis works (short)
 
@@ -43,6 +54,6 @@ If `JEV_API_URL` is unset or SystemOne is unreachable → **full GPT** (same as 
 
 ## Netlify
 
-Site: https://touchstat.netlify.app  
-Dashboard: https://app.netlify.com/projects/touchstat  
-Site id: `e88812c7-6f56-4b6a-8c8a-aa3bac0c271b`
+Site: https://fencing-app.netlify.app  
+Dashboard: https://app.netlify.com/projects/fencing-app  
+Site id: `d1840683-a127-46a4-b8ac-e65b61e5b325`

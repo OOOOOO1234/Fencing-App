@@ -51,11 +51,17 @@ export async function getBout(id: string): Promise<Bout | undefined> {
   return reqToPromise(tx.objectStore(BOUTS_STORE).get(id) as IDBRequest<Bout | undefined>)
 }
 
-export async function saveBout(bout: Bout): Promise<void> {
-  const db = await openDb()
-  const tx = db.transaction(BOUTS_STORE, 'readwrite')
+export async function saveBout(bout: Bout): Promise<Bout> {
   const next = { ...bout, updatedAt: new Date().toISOString() }
-  await reqToPromise(tx.objectStore(BOUTS_STORE).put(next))
+  await putBouts([next])
+  return next
+}
+
+/** Stores bouts as given, keeping their updatedAt (used when merging account copies). */
+export async function putBouts(bouts: Bout[]): Promise<void> {
+  const db = await openDb()
+  const store = db.transaction(BOUTS_STORE, 'readwrite').objectStore(BOUTS_STORE)
+  await Promise.all(bouts.map((bout) => reqToPromise(store.put(bout))))
 }
 
 export async function deleteBout(id: string): Promise<void> {
