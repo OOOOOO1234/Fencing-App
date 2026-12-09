@@ -11,7 +11,8 @@ import {
   resolveOpponentName,
 } from './lib/opponents'
 import { formatTime } from './lib/stats'
-import { getBout, newId, saveBout } from './lib/storage'
+import { getBout, newId } from './lib/storage'
+import { saveBout } from './lib/sync'
 import type { Bout, Outcome, Phrase } from './types'
 import { OUTCOME_LABELS, OUTCOMES } from './types'
 

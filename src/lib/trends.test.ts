@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { boutTrendDate, buildActionTrends, sortBoutsForTrends } from './trends'
+import { boutTrendDate, buildActionTrends, buildTouchTrend, sortBoutsForTrends } from './trends'
 import type { Bout } from '../types'
 
 function bout(partial: Partial<Bout> & Pick<Bout, 'id' | 'title' | 'createdAt'>): Bout {
@@ -64,5 +64,33 @@ describe('trends', () => {
     expect(simple?.points[0]?.successRate).toBeCloseTo(1)
     expect(simple?.points[1]?.usageRate).toBeCloseTo(1)
     expect(simple?.points[1]?.successRate).toBeCloseTo(0.5)
+  })
+
+  it('builds touch win rate per bout, ignoring doubles and bouts without phrases', () => {
+    const points = buildTouchTrend([
+      bout({
+        id: 'b2',
+        title: 'Later',
+        createdAt: '2026-10-10T00:00:00.000Z',
+        phrases: [
+          { id: '1', timestamp: 1, action: 'Simple attack', outcome: 'point_for' },
+          { id: '2', timestamp: 2, action: 'Simple attack', outcome: 'double' },
+        ],
+      }),
+      bout({
+        id: 'b1',
+        title: 'Earlier',
+        createdAt: '2026-10-01T00:00:00.000Z',
+        phrases: [
+          { id: '3', timestamp: 1, action: 'Simple attack', outcome: 'point_for' },
+          { id: '4', timestamp: 2, action: 'Parry-riposte', outcome: 'point_against' },
+          { id: '5', timestamp: 3, action: 'Parry-riposte', outcome: 'point_against' },
+        ],
+      }),
+      bout({ id: 'empty', title: 'Empty', createdAt: '2026-10-05T00:00:00.000Z' }),
+    ])
+    expect(points.map((p) => p.boutId)).toEqual(['b1', 'b2'])
+    expect(points[0]?.winRate).toBeCloseTo(1 / 3)
+    expect(points[1]?.winRate).toBe(1)
   })
 })

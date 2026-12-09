@@ -68,3 +68,27 @@ export function buildActionTrends(bouts: Bout[]): ActionTrend[] {
     return { action, points, totalAttempts }
   }).filter((t) => t.totalAttempts > 0)
 }
+
+export interface TouchTrendPoint {
+  boutId: string
+  label: string
+  pointsFor: number
+  pointsAgainst: number
+  /** Touches won / touches scored by either fencer (doubles and no-touch excluded). */
+  winRate: number | null
+}
+
+/** Per-bout touch win rate, oldest → newest. */
+export function buildTouchTrend(bouts: Bout[]): TouchTrendPoint[] {
+  return sortBoutsForTrends(bouts.filter((b) => b.phrases.length > 0)).map((bout) => {
+    const { pointsFor, pointsAgainst } = computeStats(bout.phrases).totals
+    const touches = pointsFor + pointsAgainst
+    return {
+      boutId: bout.id,
+      label: formatTrendLabel(boutTrendDate(bout)),
+      pointsFor,
+      pointsAgainst,
+      winRate: touches > 0 ? pointsFor / touches : null,
+    }
+  })
+}
