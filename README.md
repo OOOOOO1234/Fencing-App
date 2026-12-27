@@ -1,6 +1,6 @@
 # TouchStat
 
-Single page: upload one sabre bout video, pick left or right, see Moneyball attempt / success / fail rates by action.
+Log in or create an account, then upload one sabre bout video, pick left or right, and see Moneyball attempt / success / fail rates by action.
 
 **Live:** https://touchstat.netlify.app
 
